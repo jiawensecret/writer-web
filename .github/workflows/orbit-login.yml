@@ -1,0 +1,48 @@
+name: Orbit login check
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  login:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify restricted account
+        shell: bash
+        env:
+          PINNED_HOST: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          case "$GITHUB_REPOSITORY" in
+            jiawensecret/begin) user=orbit-api-in; app=begin ;;
+            jiawensecret/writer-web) user=orbit-web-in; app=writer-web ;;
+            *) echo 'Unexpected repository'; exit 2 ;;
+          esac
+          [[ -n "$PINNED_HOST" ]] || { echo 'Missing DEPLOY_KNOWN_HOSTS'; exit 2; }
+          [[ -n "$DEPLOY_KEY" ]] || { echo 'Missing DEPLOY_SSH_KEY'; exit 2; }
+          read -r target kind key extra <<< "$PINNED_HOST"
+          [[ "$target" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$kind" == ssh-ed25519 && "$key" =~ ^[A-Za-z0-9+/=]+$ && -z "$extra" ]] || {
+            echo 'Unexpected host key format'; exit 2;
+          }
+          tmp=$(mktemp -d)
+          trap 'rm -f -- "$tmp/key" "$tmp/hosts"; rmdir "$tmp"' EXIT
+          printf '%s %s %s\n' "$target" "$kind" "$key" > "$tmp/hosts"
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > "$tmp/key"
+          unset DEPLOY_KEY PINNED_HOST
+          ssh-keygen -y -P '' -f "$tmp/key" >/dev/null 2>&1 || {
+            echo 'Invalid deployment key. Check the repository secret.'; exit 3;
+          }
+          reply=$(ssh -F /dev/null -nT -o BatchMode=yes -o ConnectTimeout=15 \
+            -o IdentitiesOnly=yes -o IdentityAgent=none -o ClearAllForwardings=yes \
+            -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+            -o UserKnownHostsFile="$tmp/hosts" -o GlobalKnownHostsFile=/dev/null \
+            -o UpdateHostKeys=no -o LogLevel=QUIET -i "$tmp/key" -l "$user" "$target" orbit-check) || {
+              echo 'SSH check failed. Verify the account, host key, network and matching deployment key.'; exit 4;
+            }
+          [[ "$reply" == "ORBIT LOGIN OK $app" ]] || { echo 'Unexpected account response'; exit 5; }
+          echo "$reply | no deployment"
