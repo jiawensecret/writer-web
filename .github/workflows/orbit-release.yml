@@ -1,0 +1,138 @@
+name: Orbit release
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      deliver:
+        description: Send to the configured server after a successful build
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orbit-release-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REVISION: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+jobs:
+  build:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out the exact revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.REVISION }}
+          persist-credentials: false
+      - name: Verify revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$REVISION" ]]
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Compile and validate static files
+        env:
+          HUSKY: '0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Use the public registry on GitHub runners, preserving locked versions and integrity fields.
+          sed -i 's#https://registry.npmmirror.com/#https://registry.npmjs.org/#g' yarn.lock
+          yarn_ci() { npx --yes --registry=https://registry.npmjs.org --package=yarn@1.22.22 -- yarn "$@"; }
+          yarn_ci install --registry https://registry.npmjs.org --frozen-lockfile --non-interactive --production=false
+          yarn_ci build
+          test -s dist/index.html
+          echo "Static files: $(find dist -type f | wc -l)"
+          test -z "$(find dist -mindepth 1 \( -name '.*' -o ! -type f ! -type d \) -print -quit)"
+          tar --format=ustar -C dist -czf "$RUNNER_TEMP/web.tar.gz" .
+          test "$(stat -c%s "$RUNNER_TEMP/web.tar.gz")" -le 134217728
+          echo "BUILD OK writer-web $REVISION"
+      - name: Pass only the built site to a fresh runner
+        if: >-
+          vars.ORBIT_DELIVERY == 'enabled' &&
+          github.event.pull_request.head.ref != 'ci/orbit-release' &&
+          ((github.event_name == 'pull_request' && github.event.pull_request.merged == true) ||
+          (github.event_name == 'workflow_dispatch' && inputs.deliver))
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: writer-web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/web.tar.gz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Report build-only mode
+        if: >-
+          vars.ORBIT_DELIVERY != 'enabled' ||
+          github.event.pull_request.head.ref == 'ci/orbit-release' ||
+          (github.event_name == 'workflow_dispatch' && !inputs.deliver)
+        run: echo "BUILD ONLY | no server connection | no deployment"
+
+  deliver:
+    needs: build
+    if: >-
+      vars.ORBIT_DELIVERY == 'enabled' &&
+      github.event.pull_request.head.ref != 'ci/orbit-release' &&
+      ((github.event_name == 'pull_request' && github.event.pull_request.merged == true) ||
+      (github.event_name == 'workflow_dispatch' && inputs.deliver))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Download this build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: writer-web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/payload
+      - name: Reject stale releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [[ "$current" == "$REVISION" ]] || { echo 'Refusing an outdated revision'; exit 1; }
+      - name: Send restricted release request
+        shell: bash
+        env:
+          PINNED_HOST: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$GITHUB_REPOSITORY" == "jiawensecret/writer-web" && "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          read -r target kind key extra <<< "$PINNED_HOST"
+          [[ "$target" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$kind" == ssh-ed25519 && "$key" =~ ^[A-Za-z0-9+/=]+$ && -z "$extra" ]]
+          tmp=$(mktemp -d)
+          trap 'rm -f -- "$tmp/key" "$tmp/hosts"; rmdir "$tmp"' EXIT
+          printf '%s %s %s\n' "$target" "$kind" "$key" > "$tmp/hosts"
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > "$tmp/key"
+          unset DEPLOY_KEY PINNED_HOST
+          ssh-keygen -y -P '' -f "$tmp/key" >/dev/null 2>&1 || { echo 'Invalid deployment key'; exit 1; }
+          remote=(ssh -T -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none
+            -o ClearAllForwardings=yes -o ForwardAgent=no -o StrictHostKeyChecking=yes
+            -o HostKeyAlgorithms=ssh-ed25519 -o UpdateHostKeys=no -o LogLevel=QUIET
+            -o UserKnownHostsFile="$tmp/hosts" -o GlobalKnownHostsFile=/dev/null
+            -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=4
+            -i "$tmp/key" -l orbit-web-in "$target")
+          payload="$RUNNER_TEMP/payload/web.tar.gz"
+          [[ -f "$payload" && ! -L "$payload" && -s "$payload" ]]
+          bytes=$(stat -c%s "$payload")
+          (( bytes <= 134217728 ))
+          digest=$(sha256sum "$payload" | cut -d' ' -f1)
+          "${remote[@]}" "orbit-web $REVISION $bytes $digest" < "$payload"
