@@ -2,6 +2,7 @@
 import { RuntimeAntdConfig, RequestConfig } from 'umi';
 import { theme } from 'antd';
 import services from '@/services/global';
+import { getToken, isLogin, redirectToLogin } from '@/utils/auth';
 import { RunTimeLayoutConfig } from '@@/plugin-layout/types';
 
 export const antd: RuntimeAntdConfig = (memo) => {
@@ -19,8 +20,11 @@ export const request: RequestConfig = {
   requestInterceptors: [
     [
       (url, options) => {
-        //options.headers['x-token'] = localStorage.getItem('token');
-        options.headers['user-id'] = 1;
+        const token = getToken();
+        if (token && new URL(url, location.origin).origin === location.origin) {
+          options.headers = options.headers || {};
+          options.headers['x-token'] = token;
+        }
         return { url, options };
       },
       (error: any) => {
@@ -34,11 +38,7 @@ export const request: RequestConfig = {
         return response;
       },
       (error: any) => {
-        const { status } = error.response;
-        if (status === 403) {
-          localStorage.removeItem('token');
-          window.location.href = '/login';
-        }
+        if (error.response?.status === 403) redirectToLogin();
         return Promise.reject(error);
       },
     ],
@@ -47,6 +47,11 @@ export const request: RequestConfig = {
 // 全局初始化数据配置，用于 Layout 用户信息和权限初始化
 // 更多信息见文档：https://umijs.org/docs/api/runtime-config#getinitialstate
 export async function getInitialState(): Promise<Common.Me> {
+  if (isLogin()) return {};
+  if (!getToken()) {
+    redirectToLogin();
+    return {};
+  }
   const res = await services.GlobalController.getCurrentUser();
 
   if (!res.data) return {};
@@ -63,10 +68,19 @@ export async function getInitialState(): Promise<Common.Me> {
 
 export const layout: RunTimeLayoutConfig = () => {
   return {
+    pure: isLogin(),
+    logout: async () => {
+      try {
+        await fetch('/api/logout', { headers: { 'x-token': getToken() } });
+      } finally {
+        redirectToLogin();
+      }
+    },
     menu: {
       request: async () => {
+        if (isLogin() || !getToken()) return [];
         const menuData = await services.GlobalController.getMenus();
-        return menuData.data;
+        return menuData.data || [];
       },
     },
   };

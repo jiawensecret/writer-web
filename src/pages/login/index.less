@@ -1,0 +1,29 @@
+body:has(.login) {
+  margin: 0;
+}
+
+.login {
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  min-height: 100vh;
+  padding: 20px;
+  place-items: center;
+  background: radial-gradient(ellipse at 45% 0, #172c42, #0b111a 70%);
+}
+
+.card {
+  width: min(404px, 100%);
+  padding: 12px;
+  border-radius: 18px;
+  box-shadow: 0 20px 60px #040a1280;
+
+  h1 {
+    margin: 0 0 24px;
+    font-size: 23px;
+  }
+
+  button[type='submit'] {
+    margin-top: 12px;
+  }
+}
