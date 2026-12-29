@@ -1,0 +1,439 @@
+@line: #2a3646;
+@subtle: #9eafc4;
+@blue: #78b5ff;
+@green: #55dcb2;
+
+body:has(.root) {
+  margin: 0;
+  background: #0d131c;
+}
+
+:global(.ant-pro-layout-content):has(.root) {
+  background: #0d131c;
+  min-height: 100vh;
+}
+@media (max-width: 700px) {
+  :global(.ant-pro-layout-content):has(.root) {
+    padding: 18px 12px;
+  }
+}
+
+.root {
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+  max-width: 1480px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  color: #f1f5fd;
+  font-variant-numeric: tabular-nums;
+
+  h1,
+  h2,
+  strong {
+    color: inherit;
+    margin: 0;
+    font-weight: 600;
+  }
+
+  h2 {
+    font-size: 16px;
+  }
+
+  small {
+    display: block;
+    color: @subtle;
+    line-height: 1.6;
+    font-size: 12px;
+  }
+}
+
+.top,
+.stats,
+.line,
+.historyHead,
+.actions,
+.seek,
+.target,
+.top h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.top,
+.line {
+  justify-content: space-between;
+}
+
+.top {
+  flex-wrap: wrap;
+
+  h1 {
+    font-size: 25px;
+    letter-spacing: -0.5px;
+
+    span {
+      color: @subtle;
+      font-size: 16px;
+      font-weight: 400;
+    }
+  }
+
+  i {
+    width: 31px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid @blue;
+    position: relative;
+    transform: rotate(-34deg);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -2px 5px;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle at 25% 20%,
+        #c8fffa,
+        #59aff6 60%,
+        #2060bd
+      );
+    }
+  }
+}
+
+.stats {
+  gap: 16px;
+  color: @subtle;
+  font-size: 13px;
+
+  .online {
+    color: @green;
+  }
+}
+
+.grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(308px, 29%);
+}
+
+.viewer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  gap: 16px;
+  min-width: 0;
+  background: #161e29;
+  border: 1px solid @line;
+  border-radius: 12px;
+}
+
+.form {
+  :global {
+    .ant-upload-drag {
+      height: auto;
+      border-color: #415873;
+      background: #192739;
+    }
+
+    .ant-form-item {
+      margin-bottom: 12px;
+    }
+
+    .ant-form-item-label {
+      padding: 0 0 5px;
+    }
+
+    .ant-input-number,
+    .ant-input-number-group-wrapper {
+      width: 100%;
+    }
+
+    .ant-upload-wrapper + .ant-form-item {
+      margin-top: 12px;
+    }
+
+    .ant-alert {
+      margin-bottom: 12px;
+    }
+  }
+
+  small {
+    margin-top: 10px;
+  }
+}
+
+.target {
+  justify-content: center;
+  padding: 0 12px;
+  color: @blue;
+  font-size: 26px;
+
+  div {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.state {
+  white-space: nowrap;
+  color: @subtle;
+  font-size: 13px;
+
+  &::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentcolor;
+    margin: 0 7px 2px 0;
+  }
+
+  &[data-state='done'] {
+    color: @green;
+  }
+
+  &[data-state='running'] {
+    color: @blue;
+  }
+
+  &[data-state='failed'] {
+    color: #ff8e85;
+  }
+
+  &[data-state='queued'] {
+    color: #eec476;
+  }
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+  min-height: 280px;
+  min-height: clamp(260px, 30cqw, 480px);
+  overflow: hidden;
+  background: #0a111b;
+  border-radius: 8px;
+  border: 1px solid #263240;
+
+  video,
+  .image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .image img {
+    object-fit: contain;
+    height: 100%;
+  }
+}
+
+.placeholder {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  color: @subtle;
+  padding: 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+
+  > :global(.anticon) {
+    font-size: 36px;
+    color: #506583;
+  }
+}
+
+.loader {
+  width: 130px;
+  height: 80px;
+}
+
+.seek {
+  font-size: 13px;
+
+  input {
+    width: 0;
+    min-width: 32px;
+    flex: 1;
+    cursor: pointer;
+    accent-color: @blue;
+  }
+}
+
+.info {
+  color: @subtle;
+  font-size: 13px;
+
+  strong {
+    white-space: nowrap;
+    color: #e1e9f4;
+  }
+}
+
+.note,
+.log {
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 58vh;
+  margin: 0;
+}
+
+.note {
+  max-height: 88px;
+}
+
+.log {
+  margin: 16px 0;
+  padding: 14px;
+  border-radius: 8px;
+  background: #101620;
+  color: #cfe1fa;
+}
+
+.actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.historyHead {
+  flex-wrap: wrap;
+
+  > span {
+    color: @subtle;
+    font-size: 13px;
+  }
+
+  small {
+    display: inline-block;
+  }
+
+  > :global(.ant-input-affix-wrapper) {
+    max-width: 230px;
+    margin-left: auto;
+  }
+}
+
+.history {
+  max-height: 440px;
+  overflow: auto;
+}
+
+.record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 170px 148px 110px 80px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid @line;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: @subtle;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover {
+    background: #202c3d;
+  }
+
+  &[aria-pressed='true'] {
+    background: #1f334e;
+    box-shadow: inset 3px 0 @blue;
+  }
+
+  strong {
+    color: #eef6ff;
+    font-size: 14px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid @blue;
+    outline-offset: -2px;
+  }
+}
+
+.empty {
+  text-align: center;
+  padding: 16px;
+  color: @subtle;
+}
+
+@container (max-width: 950px) {
+  .record {
+    grid-template-columns: minmax(0, 1fr) 165px 102px 74px;
+
+    .format {
+      display: none;
+    }
+  }
+}
+@container (max-width: 800px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stage {
+    min-height: clamp(175px, 47cqw, 380px);
+  }
+}
+@container (max-width: 600px) {
+  .panel {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .stats,
+  .seek {
+    gap: 8px;
+  }
+
+  .record {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 5px;
+    padding: 12px;
+
+    .state {
+      grid-row: 1;
+      grid-column: 2;
+    }
+
+    .created {
+      font-size: 12px;
+    }
+  }
+
+  .historyHead > :global(.ant-input-affix-wrapper) {
+    max-width: none;
+  }
+}

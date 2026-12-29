@@ -10,9 +10,12 @@ export default defineConfig({
   },
   proxy: {
     '/api': {
-      target: 'http://10.100.2.53:8002/',
+      target: process.env.BEGIN_API || 'http://10.100.2.53:8002/',
       changeOrigin: true,
     },
+  },
+  conventionRoutes: {
+    exclude: [/(^|\/)(orbit|mock-apis)\/components\//],
   },
   access: {},
   model: {},
@@ -21,7 +24,7 @@ export default defineConfig({
     dataField: 'data',
   },
   layout: {
-    title: '@umijs/max',
+    title: '管理后台',
   },
   npmClient: 'yarn',
 });

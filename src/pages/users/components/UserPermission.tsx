@@ -125,7 +125,7 @@ const UserPermission: React.FC<UserPermissionFormProps> = (props) => {
   };
 
   const onCheckAllChange = (e: CheckboxChangeEvent) => {
-    const permissionNode = findNodeById(e.target.dataId, permissions);
+    const permissionNode = findNodeById(e.target.value, permissions);
     if (!permissionNode) return;
     const childrenPermissionIds = getAllPermissions(permissionNode);
     if (e.target.checked) {
@@ -137,7 +137,7 @@ const UserPermission: React.FC<UserPermissionFormProps> = (props) => {
 
   const onCheckChange = (e: CheckboxChangeEvent) => {
     let checked: number[] = [];
-    checked.push(e.target.dataId);
+    checked.push(e.target.value);
     if (e.target.checked) {
       setCheckedList(union(checkedList, checked));
     } else {
@@ -158,7 +158,7 @@ const UserPermission: React.FC<UserPermissionFormProps> = (props) => {
   };
 
   const PermissionComponent: React.FC<PermissionProps> = ({ data }) => {
-    if (data.children) {
+    if (data.children?.length) {
       return (
         <>
           {data.children.map((item) => (
@@ -168,7 +168,7 @@ const UserPermission: React.FC<UserPermissionFormProps> = (props) => {
                 indeterminate={indeterminate(item)}
                 onChange={onCheckAllChange}
                 checked={checkIn(item)}
-                dataId={item.id}
+                value={item.id}
               >
                 {item.name}
               </Checkbox>
@@ -190,7 +190,7 @@ const UserPermission: React.FC<UserPermissionFormProps> = (props) => {
                   className="checkbox"
                   onChange={onCheckChange}
                   checked={isChecked(permission.id ?? 0)}
-                  dataId={permission.id}
+                  value={permission.id}
                   key={'p' + permission.id}
                 >
                   {permission.name}
@@ -214,7 +214,7 @@ const UserPermission: React.FC<UserPermissionFormProps> = (props) => {
               indeterminate={indeterminate(item)}
               onChange={onCheckAllChange}
               checked={checkIn(item)}
-              dataId={item.id}
+              value={item.id}
             >
               {item.name}
             </Checkbox>
@@ -275,7 +275,7 @@ const UserPermission: React.FC<UserPermissionFormProps> = (props) => {
                     onChange={onCheckAllChange}
                     indeterminate={indeterminate(item)}
                     checked={checkIn(item)}
-                    dataId={item.id}
+                    value={item.id}
                     key={'m' + item.id}
                   >
                     {item.name}
@@ -283,7 +283,11 @@ const UserPermission: React.FC<UserPermissionFormProps> = (props) => {
                 </div>
               </div>
               <div className="room-right">
-                <ChildComponent key={'a' + item.id} data={item} />
+                {item.children?.length ? (
+                  <ChildComponent data={item} />
+                ) : (
+                  <PermissionComponent data={item} />
+                )}
               </div>
             </div>
           </div>
